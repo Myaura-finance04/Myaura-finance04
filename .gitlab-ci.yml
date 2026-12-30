@@ -1,0 +1,26 @@
+# GitLab CI/CD pipeline to publish Aura Finance to GitLab Pages.
+# Set these CI/CD Variables in GitLab:
+#   Settings -> CI/CD -> Variables
+#   - SUPABASE_URL       (e.g. https://xxxxx.supabase.co)
+#   - SUPABASE_ANON_KEY  (your Supabase anon/public key — safe for browser with RLS)
+
+image: alpine:3.20
+
+pages:
+  stage: deploy
+  script:
+    - mkdir -p public/js
+    - cp index.html styles.css public/
+    - cp js/auth.js js/api.js js/app.js public/js/
+    - |
+      cat > public/js/config.js <<EOF
+      window.AURA_CONFIG = {
+        SUPABASE_URL: "${SUPABASE_URL}",
+        SUPABASE_ANON_KEY: "${SUPABASE_ANON_KEY}"
+      };
+      EOF
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

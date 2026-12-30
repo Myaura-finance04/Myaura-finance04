@@ -1,0 +1,13 @@
+# Local secrets / config
+js/config.js
+
+# Build artifacts
+public/
+dist/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

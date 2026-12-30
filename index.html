@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aura Finance</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ==================== AUTH SCREEN (shown when signed out) ==================== -->
+<div id="authScreen" class="auth-screen">
+  <div class="auth-card glass-panel">
+    <div class="auth-brand">
+      <span class="brand-mark">◈</span>
+      <div>
+        <h1>Aura Finance</h1>
+        <p>Personal finance dashboard — private to your account</p>
+      </div>
+    </div>
+
+    <div id="configWarning" class="config-warning" style="display:none">
+      <strong>Setup required:</strong> Add your Supabase <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in <code>js/config.js</code> (see <code>README.md</code>).
+    </div>
+
+    <div class="auth-tabs" role="tablist">
+      <button id="authTabSignIn" class="auth-tab active" role="tab" aria-selected="true" data-auth-mode="signin">Sign In</button>
+      <button id="authTabSignUp" class="auth-tab" role="tab" aria-selected="false" data-auth-mode="signup">Create Account</button>
+    </div>
+
+    <form id="authForm" novalidate>
+      <label id="authNameWrap" style="display:none">
+        Full name <span class="optional">Optional</span>
+        <input id="authNameInput" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
+      </label>
+      <label>
+        Email address
+        <input id="authEmailInput" type="email" autocomplete="email" placeholder="you@example.com" required>
+      </label>
+      <label id="authPasswordWrap">
+        Password
+        <input id="authPasswordInput" type="password" autocomplete="current-password" placeholder="At least 6 characters" required>
+      </label>
+
+      <div id="authStatus" class="status" role="status"></div>
+      <button id="authSubmitBtn" type="submit" class="primary-btn">Sign In</button>
+    </form>
+
+    <div class="auth-links">
+      <button type="button" class="link-btn" id="forgotPasswordBtn" data-action="showReset">Forgot password?</button>
+    </div>
+
+    <div class="auth-divider"><span>or</span></div>
+
+    <button type="button" class="google-btn" id="googleSignInBtn" data-action="signInGoogle">
+      <span class="google-g">G</span> Continue with Google
+    </button>
+
+    <p class="auth-foot">Each user gets a separate, encrypted account and isolated database workspace.</p>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP (shown when signed in) ==================== -->
+<div id="appShell" style="display:none">
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-label="Menu">
+    <div class="drawer-brand">
+      <span class="brand-mark">◈</span>
+      <div><b>Aura Finance</b><small id="drawerUserEmail">Personal dashboard</small></div>
+      <button class="drawer-close" data-action="closeMenu" aria-label="Close menu">×</button>
+    </div>
+    <button class="drawer-link active" id="menu-home" data-section="home"><span>⌂</span>Home</button>
+    <button class="drawer-link" id="menu-expenses" data-section="expenses"><span>▤</span>Expenses</button>
+    <button class="drawer-link" id="menu-loans" data-section="loans"><span>◉</span>Loans</button>
+    <button class="drawer-link" id="menu-holdings" data-section="holdings"><span>◈</span>Holdings</button>
+    <button class="drawer-link" data-action="openSettings"><span>⚙</span>Settings</button>
+    <button class="drawer-link logout-link" data-action="signOut"><span>↪</span>Sign out</button>
+    <div class="drawer-note">Your finances, organized day by day.</div>
+  </aside>
+
+  <header class="topbar">
+    <button class="menu-button" data-action="openMenu" aria-label="Open menu">☰</button>
+    <div class="top-title">
+      <strong id="pageTitle">Home</strong>
+      <span id="updated">Loading your dashboard…</span>
+    </div>
+    <button class="top-action" data-action="loadData" aria-label="Refresh" title="Refresh">↻</button>
+    <button class="top-action" data-action="openSettings" aria-label="Settings" title="Settings">⚙</button>
+    <button class="top-action" id="darkToggle" data-action="toggleDark" aria-label="Toggle theme" title="Toggle theme">☾</button>
+    <button class="top-action" data-action="signOut" aria-label="Sign out" title="Sign out">↪</button>
+  </header>
+
+  <div id="errorBanner" class="error-banner" role="alert">
+    <span id="errorText"></span>
+    <button data-action="loadData">Retry</button>
+  </div>
+
+  <main class="app-main">
+    <!-- HOME -->
+    <section id="home" class="section active">
+      <div class="calendar-heading">
+        <div>
+          <div class="eyebrow">Your month at a glance</div>
+          <h1>Spending calendar</h1>
+          <p>Choose a day to see or add expenses.</p>
+        </div>
+        <div class="month-switch">
+          <button data-action="calPrev" aria-label="Previous month">‹</button>
+          <b id="calendarMonth">Month</b>
+          <button data-action="calNext" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <article id="paymentReminderPanel" class="glass-panel reminder-panel" aria-live="polite"></article>
+      <div class="home-grid">
+        <article class="glass-panel calendar-panel">
+          <div class="weekdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+          <div class="calendar-legend">
+            <span><i></i> Expense recorded</span>
+            <span class="legend-selected"><i></i> Selected day</span>
+          </div>
+        </article>
+        <article class="glass-panel day-panel">
+          <div class="day-panel-head">
+            <div><div class="eyebrow">Selected day</div><h2 id="selectedDateLabel">Choose a day</h2></div>
+            <span class="day-spark">✦</span>
+          </div>
+          <div class="day-total-label">Total expenses</div>
+          <div class="day-total" id="selectedDayTotal">₹0</div>
+          <div id="selectedExpenses" class="day-expenses"></div>
+          <button class="primary-btn" data-action="openExpense">＋ Add expense</button>
+        </article>
+      </div>
+    </section>
+
+    <!-- EXPENSES -->
+    <section id="expenses" class="section">
+      <div class="page-heading">
+        <div class="eyebrow">Spending details</div>
+        <h1>Expenses</h1>
+        <p>Review daily totals and where your money went.</p>
+      </div>
+      <article class="glass-panel monthly-budget-panel">
+        <div class="budget-heading">
+          <div><div class="eyebrow">Monthly budget plan</div><h2 id="monthlyBudgetTitle">Monthly budget</h2></div>
+          <span id="monthlyBudgetStatus" class="budget-status">Loading</span>
+        </div>
+        <div class="budget-metrics">
+          <div class="budget-metric">
+            <span>Received</span>
+            <div class="received-display">
+              <b id="monthlyBudgetReceived">₹0</b>
+              <button class="received-edit-btn" data-action="openReceived">Edit</button>
+            </div>
+          </div>
+          <div class="budget-metric"><span>Planned (included items)</span><b id="monthlyBudgetPlanned">₹0</b></div>
+          <div class="budget-metric"><span>Balance remaining</span><b id="monthlyBudgetBalance">₹0</b></div>
+        </div>
+        <div class="budget-progress"><div id="monthlyBudgetProgress"></div></div>
+        <div class="actual-plan-insight">
+          <div class="actual-plan-label">
+            <span>Actual + scheduled</span><b id="monthlyActualSpent">₹0</b>
+            <span>of planned</span><b id="monthlyPlanReference">₹0</b>
+          </div>
+          <div class="actual-plan-bar"><div id="actualPlanProgress"></div></div>
+          <div id="actualPlanText" class="budget-compare"></div>
+        </div>
+        <div id="monthlyBudgetCompare" class="budget-compare"></div>
+        <div class="budget-items-toolbar">
+          <button class="secondary-action" data-action="openBudgetItem">＋ Add planned item</button>
+        </div>
+        <div id="monthlyBudgetItems" class="budget-items"></div>
+      </article>
+
+      <div class="expense-summary-row">
+        <article class="glass-panel summary-tile"><span>Actual expenses</span><b id="expenseActualTotal">₹0</b><small>Recorded entries</small></article>
+        <article class="glass-panel summary-tile"><span>Scheduled payments</span><b id="expenseScheduledTotal">₹0</b><small>EMIs &amp; Home EXP not yet logged</small></article>
+        <article class="glass-panel summary-tile"><span>Total</span><b id="expenseMonthTotal">₹0</b><small id="expenseMonthCount">0 entries</small></article>
+        <article class="glass-panel summary-tile"><span>Daily average</span><b id="expenseDailyAverage">₹0</b><small id="expenseAvgNote">Per day elapsed</small></article>
+        <article class="glass-panel summary-tile"><span>Top item</span><b id="expenseTopCategory">—</b><small id="expenseTopCategoryTotal">₹0</small></article>
+      </div>
+
+      <article class="glass-panel expense-list-panel">
+        <div class="list-toolbar"><h2>Six-month trend</h2></div>
+        <div id="trendChart" class="trend-chart" role="img" aria-label="Monthly spending, last six months"></div>
+      </article>
+
+      <article class="glass-panel expense-list-panel">
+        <div class="list-toolbar">
+          <h2>Daily expenses</h2>
+          <input id="expenseSearch" class="search-input" type="search" placeholder="Search item, note or date" aria-label="Search expenses">
+          <button class="secondary-action" data-action="importExpensesTrigger">Import CSV</button>
+          <input id="importExpensesFile" type="file" accept=".csv,text/csv" style="display:none">
+          <button class="secondary-action" data-action="exportExpenses">Export CSV</button>
+          <div class="month-switch compact">
+            <button data-action="expPrev" aria-label="Previous month">‹</button>
+            <b id="expenseMonthLabel">Month</b>
+            <button data-action="expNext" aria-label="Next month">›</button>
+          </div>
+        </div>
+        <div id="expenseDailyList"></div>
+      </article>
+    </section>
+
+    <!-- LOANS -->
+    <section id="loans" class="section">
+      <div class="page-heading page-heading-row">
+        <div>
+          <div class="eyebrow">Borrowing overview</div>
+          <h1>Loans</h1>
+          <p>Track repayment progress and installment schedules.</p>
+        </div>
+        <div class="heading-actions">
+          <button class="primary-btn compact-btn" data-action="openLoanModal">＋ Add loan</button>
+        </div>
+      </div>
+      <div id="loanTabs" class="loan-tabs" role="tablist" aria-label="Choose a loan"></div>
+      <div id="loanPanels"></div>
+    </section>
+
+    <!-- HOLDINGS -->
+    <section id="holdings" class="section">
+      <div class="page-heading">
+        <div class="eyebrow">Savings &amp; contributions</div>
+        <h1>Holdings</h1>
+        <p>Track CHIT holdings and investments with dated entries.</p>
+      </div>
+      <div class="holding-type-tabs" role="tablist">
+        <button id="holdingTab-chit" class="holding-type-tab active" role="tab" aria-selected="true" data-holding="CHIT">CHIT Holdings</button>
+        <button id="holdingTab-investment" class="holding-type-tab" role="tab" aria-selected="false" data-holding="INVESTMENT">Investments</button>
+      </div>
+
+      <article id="holdingPanel-chit" class="glass-panel holding-entry-panel active" role="tabpanel">
+        <div class="holding-panel-head">
+          <div><div class="eyebrow">CHIT holdings</div><h2>CHIT entries</h2></div>
+          <div class="holding-total"><small>Total amount</small><b id="chitHoldingTotal">₹0</b></div>
+        </div>
+        <div class="holding-toolbar">
+          <button class="primary-btn compact-btn" data-action="addChit">＋ Add CHIT item</button>
+          <button class="secondary-action" data-action="importHoldingsTrigger">Import CSV</button>
+          <input id="importHoldingsFile" type="file" accept=".csv,text/csv" style="display:none">
+          <button class="secondary-action" data-action="exportHoldings">Export CSV</button>
+        </div>
+        <div id="chitHoldingList" class="holding-entry-list"></div>
+      </article>
+
+      <article id="holdingPanel-investment" class="glass-panel holding-entry-panel" role="tabpanel">
+        <div class="holding-panel-head">
+          <div><div class="eyebrow">Investments</div><h2>Investment performance</h2></div>
+        </div>
+        <div class="investment-performance">
+          <div><small>Invested</small><b id="investmentInvested">₹0</b></div>
+          <div><small>Current value</small><b id="investmentTotal">₹0</b></div>
+          <div><small>Gain / loss</small><b id="investmentGainLoss">₹0</b></div>
+        </div>
+        <div class="holding-toolbar">
+          <button class="primary-btn compact-btn" data-action="addInvestment">＋ Add investment</button>
+          <button class="secondary-action" data-action="exportHoldings">Export holdings CSV</button>
+        </div>
+        <div id="investmentList" class="holding-entry-list"></div>
+      </article>
+    </section>
+  </main>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+<div class="modal" id="receivedAmountModal" role="dialog" aria-modal="true" aria-labelledby="receivedTitle">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow">Monthly budget</div><h2 id="receivedTitle">Edit received amount</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <label><span id="receivedAmountMonthLabel">Received amount</span><input id="receivedAmountInput" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <div id="receivedAmountSaveStatus" class="status" role="status"></div>
+    <button id="receivedSaveBtn" class="primary-btn" data-action="saveReceived">Save amount</button>
+  </div>
+</div>
+
+<div class="modal" id="budgetItemModal" role="dialog" aria-modal="true" aria-labelledby="budgetItemTitle">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow">Monthly plan</div><h2 id="budgetItemTitle">Add planned item</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <label>Item name<input id="budgetItemNameInput" type="text" maxlength="80" placeholder="e.g. Rent, Groceries"></label>
+    <label>Planned amount<input id="budgetItemAmountInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+    <label class="checkbox-label"><input id="budgetItemIncludeInput" type="checkbox" checked> Include in monthly planned total</label>
+    <div id="budgetItemSaveStatus" class="status" role="status"></div>
+    <button id="budgetItemSaveBtn" class="primary-btn" data-action="saveBudgetItem">Save item</button>
+  </div>
+</div>
+
+<div class="modal" id="expenseModal" role="dialog" aria-modal="true" aria-labelledby="expenseModalHeading">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow" id="expenseModalEyebrow">New entry</div><h2 id="expenseModalHeading">Add expense</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <label>Date<input id="expenseDateInput" type="date"></label>
+    <label>Monthly item template<select id="expenseTemplateInput"><option value="">Choose a planned item…</option></select></label>
+    <label>Item name<input id="expenseCategoryInput" type="text" maxlength="80" list="expenseCategorySuggestions" placeholder="e.g. Groceries"></label>
+    <datalist id="expenseCategorySuggestions"><option value="Food"><option value="Travel"><option value="Shopping"><option value="Home"><option value="Bills"><option value="Health"><option value="Other"></datalist>
+    <label>Amount<input id="expenseAmountInput" type="number" min="1" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+    <label>Note <span class="optional">Optional</span><input id="expenseNoteInput" type="text" maxlength="200" placeholder="What was this for?"></label>
+    <div id="expenseSaveStatus" class="status" role="status"></div>
+    <button id="expenseSaveButton" class="primary-btn" data-action="saveExpense">Save expense</button>
+  </div>
+</div>
+
+<div class="modal" id="holdingModal" role="dialog" aria-modal="true" aria-labelledby="holdingModalTitle">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow" id="holdingModalEyebrow">Holdings entry</div><h2 id="holdingModalTitle">Add item</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <label>Item name<input id="holdingItemInput" type="text" maxlength="80" placeholder="e.g. Monthly chit contribution"></label>
+    <label>Date<input id="holdingDateInput" type="date"></label>
+    <label>Amount invested / paid<input id="holdingAmountInput" type="number" min="1" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+    <div id="holdingCurrentValueWrap"><label>Current value <span class="optional">Optional</span><input id="holdingCurrentValueInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Defaults to amount invested"></label></div>
+    <div id="holdingSaveStatus" class="status" role="status"></div>
+    <button id="holdingSaveBtn" class="primary-btn" data-action="saveHolding">Save item</button>
+  </div>
+</div>
+
+<div class="modal" id="loanModal" role="dialog" aria-modal="true" aria-labelledby="loanModalTitle">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow">Loans</div><h2 id="loanModalTitle">Add loan</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <label>Loan name<input id="loanNameInput" type="text" maxlength="80" placeholder="e.g. HDFC Home Loan"></label>
+    <label>Short badge (1–3 letters)<input id="loanShortCodeInput" type="text" maxlength="3" placeholder="e.g. H"></label>
+    <div id="loanSaveStatus" class="status" role="status"></div>
+    <button id="loanSaveBtn" class="primary-btn" data-action="saveLoan">Save loan</button>
+  </div>
+</div>
+
+<div class="modal" id="installmentModal" role="dialog" aria-modal="true" aria-labelledby="installmentModalTitle">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow">Loan schedule</div><h2 id="installmentModalTitle">Add installment</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <label>Due date<input id="instDateInput" type="date"></label>
+    <label>EMI amount<input id="instAmountInput" type="number" min="1" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+    <label>Principal <span class="optional">Optional</span><input id="instPrincipalInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+    <label>Interest <span class="optional">Optional</span><input id="instInterestInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+    <div id="instSaveStatus" class="status" role="status"></div>
+    <button id="instSaveBtn" class="primary-btn" data-action="saveInstallment">Save installment</button>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+  <div class="modal-box">
+    <div class="modal-head"><div><div class="eyebrow">Preferences</div><h2 id="settingsModalTitle">Account settings</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <label>Full name<input id="setFullName" type="text" maxlength="80"></label>
+    <label>Monthly Home Expense amount<input id="setHomeExpAmount" type="number" min="0" step="0.01"></label>
+    <label>Monthly Home Expense day (1–31)<input id="setHomeExpDay" type="number" min="1" max="31"></label>
+    <label>Low balance warning threshold<input id="setTightThreshold" type="number" min="0" step="1"></label>
+    <label>Budget alert percent (1–100%)<input id="setAlertPercent" type="number" min="1" max="100"></label>
+    <label>Payment reminder window (days)<input id="setReminderDays" type="number" min="0" max="60"></label>
+    <label class="checkbox-label"><input id="setLoanAutoPaid" type="checkbox"> Auto-mark past loan EMIs as paid unless marked OPEN</label>
+    <div id="settingsSaveStatus" class="status" role="status"></div>
+    <button id="settingsSaveBtn" class="primary-btn" data-action="saveSettings">Save settings</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<button id="returnHomeButton" class="return-home-button" data-section="home" aria-label="Go to Home">⌂ Home</button>
+
+<!-- Supabase JS v2 Client -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
