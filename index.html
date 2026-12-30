@@ -287,10 +287,31 @@
 <div class="modal" id="expenseModal" role="dialog" aria-modal="true" aria-labelledby="expenseModalHeading">
   <div class="modal-box">
     <div class="modal-head"><div><div class="eyebrow" id="expenseModalEyebrow">New entry</div><h2 id="expenseModalHeading">Add expense</h2></div><button class="drawer-close" data-close aria-label="Close">×</button></div>
+    <div class="sms-box">
+      <div class="sms-box-head">
+        <span>Smart SMS / UPI auto-fill</span>
+        <button type="button" class="received-edit-btn" data-action="pasteSmsClipboard">Paste &amp; fill</button>
+      </div>
+      <textarea id="expenseSmsInput" rows="2" placeholder="Paste any bank or UPI SMS here (parsed privately in your browser)…"></textarea>
+      <div class="sms-box-foot">
+        <span id="smsParseStatus" class="sms-status"></span>
+        <button type="button" class="received-edit-btn" data-action="parseSmsInput">Auto-fill</button>
+      </div>
+    </div>
+    <div class="quick-cats" aria-label="Quick categories">
+      <button type="button" class="quick-cat" data-quick-cat="Food">🍔 Food</button>
+      <button type="button" class="quick-cat" data-quick-cat="Groceries">🛒 Groceries</button>
+      <button type="button" class="quick-cat" data-quick-cat="Travel">🚗 Travel</button>
+      <button type="button" class="quick-cat" data-quick-cat="Shopping">🛍 Shopping</button>
+      <button type="button" class="quick-cat" data-quick-cat="Bills">🧾 Bills</button>
+      <button type="button" class="quick-cat" data-quick-cat="Health">💊 Health</button>
+      <button type="button" class="quick-cat" data-quick-cat="Home">🏠 Home</button>
+      <button type="button" class="quick-cat" data-quick-cat="Other">📦 Other</button>
+    </div>
     <label>Date<input id="expenseDateInput" type="date"></label>
     <label>Monthly item template<select id="expenseTemplateInput"><option value="">Choose a planned item…</option></select></label>
     <label>Item name<input id="expenseCategoryInput" type="text" maxlength="80" list="expenseCategorySuggestions" placeholder="e.g. Groceries"></label>
-    <datalist id="expenseCategorySuggestions"><option value="Food"><option value="Travel"><option value="Shopping"><option value="Home"><option value="Bills"><option value="Health"><option value="Other"></datalist>
+    <datalist id="expenseCategorySuggestions"><option value="Food"><option value="Groceries"><option value="Travel"><option value="Shopping"><option value="Home"><option value="Bills"><option value="Health"><option value="Other"></datalist>
     <label>Amount<input id="expenseAmountInput" type="number" min="1" step="0.01" inputmode="decimal" placeholder="0.00"></label>
     <label>Note <span class="optional">Optional</span><input id="expenseNoteInput" type="text" maxlength="200" placeholder="What was this for?"></label>
     <div id="expenseSaveStatus" class="status" role="status"></div>

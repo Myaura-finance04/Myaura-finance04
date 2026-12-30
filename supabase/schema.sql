@@ -194,3 +194,25 @@ begin
   end loop;
 end;
 $$;
+
+-- =====================================================================
+-- Role Grants & PostgREST Schema Cache Reload
+-- =====================================================================
+grant usage on schema public to authenticated, service_role;
+
+grant select, insert, update, delete on table
+  public.profiles,
+  public.expenses,
+  public.holdings,
+  public.monthly_budgets,
+  public.monthly_budget_items,
+  public.loans,
+  public.loan_installments,
+  public.payment_statuses,
+  public.chit_schedules
+to authenticated;
+
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
+notify pgrst, 'reload schema';

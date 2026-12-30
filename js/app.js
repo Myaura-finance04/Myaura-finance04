@@ -385,9 +385,126 @@ function openExpenseModal() {
   $('expenseAmountInput').value = '';
   $('expenseCategoryInput').value = '';
   $('expenseNoteInput').value = '';
+  $('expenseSmsInput').value = '';
+  $('smsParseStatus').textContent = '';
+  $('smsParseStatus').className = 'sms-status';
   $('expenseSaveStatus').textContent = '';
   loadExpenseTemplates();
   openModal('expenseModal');
+}
+
+/* ---------- Smart Bank / UPI SMS Parser (100% client-side, private) ---------- */
+function guessCategoryFromText(text) {
+  var s = String(text || '').toLowerCase();
+  var rules = [
+    ['Food', ['swiggy', 'zomato', 'restaurant', 'cafe', 'pizza', 'burger', 'kfc', 'mcdonald', 'domino', 'starbucks', 'bakery', 'tea', 'coffee', 'biryani']],
+    ['Groceries', ['blinkit', 'zepto', 'instamart', 'bigbasket', 'dmart', 'supermarket', 'grocery', 'milk', 'vegetable', 'jiomart', 'more retail']],
+    ['Travel', ['uber', 'ola', 'rapido', 'irctc', 'redbus', 'petrol', 'diesel', 'fuel', 'hpcl', 'iocl', 'bpcl', 'metro', 'toll', 'fastag', 'flight', 'indigo', 'makemytrip']],
+    ['Shopping', ['amazon', 'flipkart', 'myntra', 'ajio', 'meesho', 'nykaa', 'mall', 'reliance', 'croma', 'tatacliq', 'decathlon', 'ikea']],
+    ['Bills', ['airtel', 'jio', 'vodafone', 'bsnl', 'electricity', 'bescom', 'tangedco', 'gas', 'broadband', 'wifi', 'recharge', 'netflix', 'spotify', 'prime', 'hotstar', 'billdesk']],
+    ['Health', ['apollo', 'medplus', 'pharmacy', 'hospital', 'clinic', 'doctor', 'lab', '1mg', 'pharmeasy', 'diagnostics']],
+    ['Home', ['rent', 'maintenance', 'electrician', 'plumber', 'maid', 'society', 'urban company']]
+  ];
+  for (var i = 0; i < rules.length; i++) {
+    for (var j = 0; j < rules[i][1].length; j++) {
+      if (s.indexOf(rules[i][1][j]) >= 0) return rules[i][0];
+    }
+  }
+  return '';
+}
+
+function parseSmsDate(text) {
+  var months = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  var m;
+  // YYYY-MM-DD
+  m = text.match(/\b(20\d{2})[-/](0?[1-9]|1[0-2])[-/](0?[1-9]|[12]\d|3[01])\b/);
+  if (m) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+  // DD-MMM-YYYY or DD-MMM-YY
+  m = text.match(/\b(0?[1-9]|[12]\d|3[01])[-\s/](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-\s/'"]?(\d{2,4})\b/i);
+  if (m) {
+    var yr = m[3].length === 2 ? '20' + m[3] : m[3];
+    return yr + '-' + pad(months[m[2].slice(0, 3).toLowerCase()]) + '-' + pad(m[1]);
+  }
+  // DD/MM/YYYY or DD-MM-YY
+  m = text.match(/\b(0?[1-9]|[12]\d|3[01])[-/](0?[1-9]|1[0-2])[-/](20\d{2}|\d{2})\b/);
+  if (m) {
+    var y = m[3].length === 2 ? '20' + m[3] : m[3];
+    return y + '-' + pad(m[2]) + '-' + pad(m[1]);
+  }
+  return '';
+}
+
+function parseSmsText(raw) {
+  var text = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+
+  var amount = 0;
+  var amtMatch = text.match(/(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i) ||
+                 text.match(/(?:debited|spent|paid|sent|withdrawn)(?:\s+(?:by|for|of|amt))?\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i);
+  if (amtMatch) amount = parseFloat(amtMatch[1].replace(/,/g, ''));
+
+  var merchant = '';
+  var merchPatterns = [
+    /(?:to|at|towards|paid to|info\s*[:\-]\s*upi\/[^\/]+\/)\s*([A-Za-z0-9][A-Za-z0-9 &.\-_]{1,35}?)(?=\s+(?:on|via|ref|upi|avl|bal|not|for|from|txn|using)\b|[.,;]|$)/i,
+    /\bVPA\s+([A-Za-z0-9.\-_]+@[A-Za-z0-9]+)/i
+  ];
+  for (var i = 0; i < merchPatterns.length; i++) {
+    var mm = text.match(merchPatterns[i]);
+    if (mm && mm[1]) {
+      merchant = mm[1].replace(/[@._\-]+/g, ' ').trim();
+      break;
+    }
+  }
+
+  var date = parseSmsDate(text);
+  var category = guessCategoryFromText(merchant + ' ' + text);
+  return { amount: amount, merchant: merchant, date: date, category: category };
+}
+
+function applyParsedSms(raw) {
+  var st = $('smsParseStatus');
+  var parsed = parseSmsText(raw);
+  if (!parsed || !(parsed.amount > 0)) {
+    st.className = 'sms-status err';
+    st.textContent = 'Could not detect an amount. Try pasting the full SMS.';
+    return;
+  }
+  $('expenseAmountInput').value = parsed.amount;
+  if (parsed.date) $('expenseDateInput').value = parsed.date;
+  if (parsed.category) $('expenseCategoryInput').value = parsed.category;
+  else if (parsed.merchant) $('expenseCategoryInput').value = parsed.merchant.slice(0, 40);
+  if (parsed.merchant) $('expenseNoteInput').value = parsed.merchant.slice(0, 120);
+  var summary = ['Detected ' + money(parsed.amount)];
+  if (parsed.category || parsed.merchant) summary.push(parsed.category || parsed.merchant);
+  if (parsed.date) summary.push(parsed.date);
+  st.className = 'sms-status ok';
+  st.textContent = summary.join(' · ');
+  loadExpenseTemplates();
+}
+
+function parseSmsInput() {
+  applyParsedSms($('expenseSmsInput').value);
+}
+
+async function pasteSmsClipboard() {
+  var st = $('smsParseStatus');
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      throw new Error('Clipboard access unavailable — paste directly into the box below.');
+    }
+    var txt = await navigator.clipboard.readText();
+    if (!txt || !txt.trim()) {
+      st.className = 'sms-status err';
+      st.textContent = 'Clipboard is empty. Copy an SMS first.';
+      return;
+    }
+    $('expenseSmsInput').value = txt.trim();
+    applyParsedSms(txt);
+  } catch (e) {
+    st.className = 'sms-status err';
+    st.textContent = 'Press Ctrl+V / long-press inside the box, then tap Auto-fill.';
+    $('expenseSmsInput').focus();
+  }
 }
 
 function openEditExpenseModal(id) {
@@ -866,6 +983,7 @@ var ACTIONS = {
   expPrev: function () { expCursor = new Date(expCursor.getFullYear(), expCursor.getMonth() - 1, 1); renderExpenses(); },
   expNext: function () { expCursor = new Date(expCursor.getFullYear(), expCursor.getMonth() + 1, 1); renderExpenses(); },
   openExpense: openExpenseModal, saveExpense: saveExpense,
+  parseSmsInput: parseSmsInput, pasteSmsClipboard: pasteSmsClipboard,
   openReceived: openReceivedModal, saveReceived: saveReceived,
   openBudgetItem: openBudgetItemModal, saveBudgetItem: saveBudgetItem,
   exportExpenses: exportExpensesCsv, exportHoldings: exportHoldingsCsv,
@@ -884,10 +1002,11 @@ document.addEventListener('click', async function (ev) {
   var el = ev.target;
   if (el.classList && el.classList.contains('modal')) { closeModals(); return; }
   if (el.id === 'scrim') { closeMenu(); return; }
-  var t = el.closest('[data-auth-mode],[data-action],[data-section],[data-close],[data-loan-id],[data-add-inst],[data-loan-delete],[data-inst-delete],[data-holding],[data-payment-action],[data-expense-edit],[data-expense-delete],[data-budget-delete],[data-holding-edit],[data-holding-delete],[data-value-save],[data-day],[data-day-open]');
+  var t = el.closest('[data-auth-mode],[data-action],[data-quick-cat],[data-section],[data-close],[data-loan-id],[data-add-inst],[data-loan-delete],[data-inst-delete],[data-holding],[data-payment-action],[data-expense-edit],[data-expense-delete],[data-budget-delete],[data-holding-edit],[data-holding-delete],[data-value-save],[data-day],[data-day-open]');
   if (!t) return;
 
   if (t.dataset.authMode) return window.AuraAuth.setMode(t.dataset.authMode);
+  if (t.dataset.quickCat) { $('expenseCategoryInput').value = t.dataset.quickCat; $('expenseAmountInput').focus(); return; }
   if (t.hasAttribute('data-close')) return closeModals();
   if (t.dataset.action) return ACTIONS[t.dataset.action] && ACTIONS[t.dataset.action]();
   if (t.dataset.section) { openSection(t.dataset.section); closeMenu(); return; }
